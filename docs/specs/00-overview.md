@@ -39,7 +39,9 @@ run in CI):
   `registerAppShell()` from the owned `src/sw/base.ts` (precache, `index.html`
   for every navigation except `/api` and `/healthz`, activation on
   `SKIP_WAITING` only). `registerType: "prompt"`; `<UpdatePrompt />` in
-  `src/main.tsx` offers the reload.
+  `src/main.tsx` offers the reload. The precache skips jsPDF's optional
+  `.html()`/SVG chunks (html2canvas, DOMPurify, canvg) via `globIgnores` in
+  `vite.config.ts` — the invoice PDF never loads them.
 - **Worker** — `worker/index.ts` delegates to `routeRequest` (owned
   `worker/base.ts`); `handleApi` has no endpoints yet. `wrangler.toml` serves
   the SPA with `not_found_handling = "single-page-application"` and no

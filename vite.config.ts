@@ -17,6 +17,10 @@ export default defineConfig({
       injectRegister: "auto",
       injectManifest: {
         globPatterns: ["**/*.{js,css,html,svg,png,webmanifest,woff2}"],
+        // jsPDF's optional peers for `.html()` and SVG rendering (html2canvas,
+        // DOMPurify, canvg). The invoice PDF draws text and lines only and
+        // never reaches them, so they stay out of the precache (~375 kB).
+        globIgnores: ["**/html2canvas-*.js", "**/purify.es-*.js", "**/index.es-*.js"],
       },
       manifest: {
         name: "Zeiterfassung",
