@@ -36,7 +36,8 @@ bun run build       # SPA + PWA
   `verbatimModuleSyntax` (→ `import type`); `type` statt `interface`.
 - **Deutsche UI + README, englischer Quellcode** (Bezeichner, Kommentare,
   Commits, `docs/specs/`).
-- **App-Daten in IndexedDB** (`src/lib/db/`), `localStorage` nur für Settings.
+- **App-Daten in IndexedDB** (`src/lib/db/`, DB `zeiterfassung`, Version 3 —
+  Name nie ändern), `localStorage` nur für Settings.
 - Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`).
 
 ## App-spezifische Leitplanken
@@ -81,6 +82,9 @@ bun run build       # SPA + PWA
 - **Tests räumen in `src/test/app-setup.ts` auf** (Stores leeren,
   `localStorage` leeren). `src/test/setup.ts` gehört web-base — nichts
   App-Spezifisches hineinschreiben.
+- **Die CI prüft die Versions-Pins nicht** (`web-base-check` ohne `pins`): einige
+  Abhängigkeiten stehen über web-bases Pin-Tabelle, und schon eine *neuere*
+  Version macht den Check rot. `web-base pins --apply` würde sie zurückstufen.
 
 ## Bewusste Abweichungen
 
