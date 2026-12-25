@@ -18,6 +18,7 @@ import { useFeature } from "../lib/hooks/useFeature";
 import { useProjects } from "../lib/hooks/useProjects";
 import { useSettings } from "../lib/hooks/useSettings";
 import { useTags } from "../lib/hooks/useTags";
+import { useTodayStart } from "../lib/hooks/useTodayStart.ts";
 import { downloadSnapshot } from "../lib/io/exportJson";
 import { getRange } from "../lib/reports/range";
 import { useDocumentTitle } from "../lib/routing/useDocumentTitle.ts";
@@ -56,31 +57,22 @@ export function TodayPage() {
     })();
   }, [wantsStart, setSearchParams, toast]);
 
-  const [todayStart, setTodayStart] = useState(() => {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d.getTime();
-  });
-
-  // Roll the page over to the new day at midnight when the app stays open.
-  useEffect(() => {
-    const tick = () => {
-      const d = new Date();
-      d.setHours(0, 0, 0, 0);
-      const next = d.getTime();
-      setTodayStart((current) => (current === next ? current : next));
-    };
-    const id = window.setInterval(tick, 60_000);
-    return () => window.clearInterval(id);
-  }, []);
+  // Rolls over to the new day at midnight when the app stays open.
+  const todayStart = useTodayStart();
 
   const today = useMemo(() => new Date(todayStart), [todayStart]);
   const todayKey = dayKey(todayStart);
   const todays = entries.filter((e) => dayKey(e.startedAt) === todayKey);
   const todayTotalSec = todays.reduce((s, e) => s + e.durationSec, 0);
 
-  const weekRange = useMemo(() => getRange("thisWeek", settings.weekStart), [settings.weekStart]);
-  const monthRange = useMemo(() => getRange("thisMonth", settings.weekStart), [settings.weekStart]);
+  const weekRange = useMemo(
+    () => getRange("thisWeek", settings.weekStart, todayStart),
+    [settings.weekStart, todayStart],
+  );
+  const monthRange = useMemo(
+    () => getRange("thisMonth", settings.weekStart, todayStart),
+    [settings.weekStart, todayStart],
+  );
 
   const weekSec = useMemo(() => {
     if (!weekRange) return 0;

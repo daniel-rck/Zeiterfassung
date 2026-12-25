@@ -14,6 +14,7 @@ import { useEntries } from "../lib/hooks/useEntries";
 import { useProjects } from "../lib/hooks/useProjects";
 import { useSettings } from "../lib/hooks/useSettings";
 import { useTags } from "../lib/hooks/useTags";
+import { useTodayStart } from "../lib/hooks/useTodayStart.ts";
 import { useDocumentTitle } from "../lib/routing/useDocumentTitle.ts";
 
 function startOfWeek(d: Date, weekStart: 0 | 1): Date {
@@ -37,14 +38,15 @@ export function WeekPage() {
   const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const tagMap = useMemo(() => new Map(tags.map((t) => [t.id, t])), [tags]);
 
+  const todayStart = useTodayStart();
   const [weekOffset, setWeekOffset] = useState(0);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const weekStartDate = useMemo(() => {
-    const base = startOfWeek(new Date(), settings.weekStart);
+    const base = startOfWeek(new Date(todayStart), settings.weekStart);
     base.setDate(base.getDate() + weekOffset * 7);
     return base;
-  }, [weekOffset, settings.weekStart]);
+  }, [todayStart, weekOffset, settings.weekStart]);
 
   const days = useMemo(() => {
     const arr: {
@@ -78,8 +80,7 @@ export function WeekPage() {
     day: "numeric",
     month: "long",
   });
-  // oxlint-disable-next-line react/purity -- re-read on every render on purpose so "today" rolls over at midnight
-  const todayKey = dayKey(Date.now());
+  const todayKey = dayKey(todayStart);
 
   const handleDelete = async (id: string) => {
     const snapshot = entries.find((e) => e.id === id);
