@@ -11,6 +11,7 @@ import { useEntries } from "../lib/hooks/useEntries";
 import { useProjects } from "../lib/hooks/useProjects";
 import { useSettings } from "../lib/hooks/useSettings";
 import { type ComposedInvoice, composeInvoice } from "../lib/invoice/compose";
+import { nextInvoiceNumber } from "../lib/invoice/number";
 import { downloadInvoicePdf } from "../lib/invoice/pdf";
 import { getRange } from "../lib/reports/range";
 import { useDocumentTitle } from "../lib/routing/useDocumentTitle.ts";
@@ -108,10 +109,11 @@ export function InvoicePage() {
       await downloadInvoicePdf(invoice, settings.locale, filename);
       await saveInvoice(invoice, { projectName: selectedProject?.name });
       if (invoice.number && settings.invoiceProfile) {
-        const parsed = parseInt(invoice.number, 10);
-        if (Number.isFinite(parsed)) {
-          bumpInvoiceNumberTo(parsed + 1);
-          setInvoiceNumber(String(parsed + 1).padStart(4, "0"));
+        const next = nextInvoiceNumber(invoice.number);
+        if (next) {
+          // The profile only counts plain numbers; "2026-0012" is the user's own scheme.
+          if (/^\d+$/.test(invoice.number.trim())) bumpInvoiceNumberTo(Number(next));
+          setInvoiceNumber(next);
         }
       }
       toast.success("PDF erstellt und im Archiv gespeichert");
