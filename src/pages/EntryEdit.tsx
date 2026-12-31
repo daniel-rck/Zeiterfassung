@@ -11,6 +11,7 @@ import { useConfirm } from "../components/ui/Confirm";
 import { Checkbox, Field, Input, Textarea } from "../components/ui/Input";
 import { Kbd } from "../components/ui/Kbd";
 import { useToast } from "../components/ui/Toast";
+import { endRunningBreakFor, listBreaksByEntry } from "../lib/db/breaks";
 import { createEntry, deleteEntry, getEntry, updateEntry } from "../lib/db/timeEntries";
 import { useProjects } from "../lib/hooks/useProjects";
 import { useSettings } from "../lib/hooks/useSettings";
@@ -59,14 +60,20 @@ function timePatch(
   original: TimeEntry | null,
   startedAt: number,
   durationSec: number,
+  runningBreakSec: number,
 ): Partial<TimeEntry> {
   if (original && durationSec === original.durationSec) {
     if (startedAt === original.startedAt) return {};
     if (original.endedAt == null) return { startedAt };
   }
-  const grossSec =
-    original?.endedAt == null ? 0 : Math.round((original.endedAt - original.startedAt) / 1000);
-  const breakSec = Math.max(0, grossSec - (original?.durationSec ?? 0));
+  // A finished entry carries its breaks in the gap between span and duration.
+  const breakSec =
+    original?.endedAt == null
+      ? runningBreakSec
+      : Math.max(
+          0,
+          Math.round((original.endedAt - original.startedAt) / 1000) - original.durationSec,
+        );
   return { startedAt, endedAt: startedAt + (durationSec + breakSec) * 1000, durationSec };
 }
 
@@ -170,10 +177,17 @@ export function EntryEditPage() {
         });
         toast.success("Eintrag angelegt");
       } else {
+        // A duration ends a running entry, so its open break ends as well.
+        let runningBreakSec = 0;
+        if (original?.endedAt == null && !stillRunning) {
+          await endRunningBreakFor(id);
+          const breaks = await listBreaksByEntry(id);
+          runningBreakSec = breaks.reduce((sum, b) => sum + b.durationSec, 0);
+        }
         await updateEntry(id, {
           description: form.description,
           projectId: form.projectId,
-          ...timePatch(original, startedAt, form.durationSec),
+          ...timePatch(original, startedAt, form.durationSec, runningBreakSec),
           billable: form.billable,
           tagIds: form.tagIds,
           notes: form.notes || undefined,
