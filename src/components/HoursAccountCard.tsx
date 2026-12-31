@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { formatDecimalHours } from "../lib/format";
 import { useEntries } from "../lib/hooks/useEntries";
 import { useSettings } from "../lib/hooks/useSettings";
+import { useTodayStart } from "../lib/hooks/useTodayStart.ts";
 import { getRange } from "../lib/reports/range";
 import { ProgressBar } from "./ui/ProgressBar";
 
@@ -12,7 +13,11 @@ export function HoursAccountCard() {
   const target = settings.targetHoursPerWeek ?? 0;
   const { entries } = useEntries({ includeRunning: true });
 
-  const range = useMemo(() => getRange("thisWeek", settings.weekStart), [settings.weekStart]);
+  const todayStart = useTodayStart();
+  const range = useMemo(
+    () => getRange("thisWeek", settings.weekStart, todayStart),
+    [settings.weekStart, todayStart],
+  );
 
   const weekSec = useMemo(() => {
     if (!range) return 0;

@@ -57,6 +57,16 @@ export function formatMoney(amount: number, currency: string, locale: string): s
   }
 }
 
+/** Several currencies side by side ("100,00 € + 80,00 $"), "0,00 €" when empty. */
+export function formatMoneyTotals(
+  totals: { currency: string; amount: number }[],
+  fallbackCurrency: string,
+  locale: string,
+): string {
+  if (totals.length === 0) return formatMoney(0, fallbackCurrency, locale);
+  return totals.map((t) => formatMoney(t.amount, t.currency, locale)).join(" + ");
+}
+
 export function formatDate(timestamp: number, locale: string): string {
   return new Intl.DateTimeFormat(locale, {
     day: "2-digit",

@@ -38,6 +38,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/de/1.1.0/) · Versionssche
 - Das Speichern der Beschreibung konnte einen gerade gestoppten Timer wieder „laufen“ lassen.
 - Projektwechsel übernahm den Stundensatz des neuen Projekts nicht.
 - Tagesweise Rechnungen berechneten alle Einträge eines Tages mit dem ersten Stundensatz.
+- Das Bearbeiten eines Eintrags mit Pausen verschob sein Ende, selbst wenn nur die Beschreibung geändert wurde.
+- Ein laufender Eintrag ließ sich nicht bearbeiten, ohne ihn mit einer Dauer zu beenden.
+- Beträge in verschiedenen Währungen wurden zusammengezählt und in einer davon angezeigt.
+- Lange Leistungsbeschreibungen liefen in der Rechnungs-PDF über den Seitenrand hinaus.
+- Zeiträume in Reports und Rechnungen begannen westlich von Greenwich einen Tag zu früh.
+- „Heute“ und „Woche“ zeigten Einträge archivierter Projekte ohne Namen; das Stundenkonto blieb nach Mitternacht in der alten Woche stehen.
 - Rundung auf Cent rundete manche halben Cent ab (z. B. 1,005 → 1,00).
 - Rechnungs-PDF: Summen und Zahlungsblock konnten über den Seitenrand laufen; USt. mit Nachkommastelle wurde gerundet.
 - Leere Rechnungen oder ein umgekehrter Zeitraum verbrauchten eine Rechnungsnummer.

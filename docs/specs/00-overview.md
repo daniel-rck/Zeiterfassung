@@ -9,13 +9,13 @@ PR.
 ## web-base adoption
 
 The app is stamped `webBase.version: 0.6.0` and adopts the full web-base
-`core` foundation (`web-base check --strict` and `web-base pins` are clean and
-run in CI):
+`core` foundation (CI runs `web-base check --strict`; `web-base pins` is not
+checked, because some dependencies are ahead of the pin table):
 
 - **Tooling** — oxlint + oxfmt (`oxc` template: `oxlint.base.json`,
   `.oxfmtrc.json`, per-app `.oxlintrc.json`), `.editorconfig`, hygiene files, the
   reusable CI workflows (`web-app-ci.yml` and `web-base-check.yml` with
-  `strict` + `pins`, both pinned `@v0.6.0` and bumped by Dependabot), package
+  `strict`, both pinned `@v0.6.0` and bumped by Dependabot), package
   metadata + `packageManager: bun@1.3.11`, strict TS with
   `noUncheckedIndexedAccess`.
 - **Testing** — `vitest.config.ts` merges `vite.config.ts`; the owned
@@ -98,9 +98,13 @@ app-specific handlers):
   range it overlaps (its `durationSec` is 0 until stopped).
 - **`durationSec` is net of breaks.** `stopTimer` and `updateEntry` (when
   start/end change) subtract finished breaks; the live timer shows the same
-  net value. Edits that don't touch start/end keep the stored duration.
+  net value. Edits that don't touch start/end keep the stored duration. In the
+  entry form, changing start or duration moves the end and keeps the breaks, and
+  a running entry keeps running unless a duration is entered.
 - **Entry writes are read-merge-write in one transaction.** A patch without an
   explicit `endedAt` key never changes the end, so a stale edit cannot resume a
   stopped timer. Changing `projectId` re-snapshots rate and currency.
+- **Amounts are totalled per currency.** `billableTotals` never adds different
+  currencies; reports and lists show one amount per currency.
 - **CSV export** uses the German Excel dialect: `;` separator, decimal comma,
   UTF-8 BOM, formula-injection prefix.

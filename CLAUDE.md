@@ -40,26 +40,39 @@ bun run build       # SPA + PWA
   Name nie ändern), `localStorage` nur für Settings.
 - Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`).
 
+## Zeit und Geld
+
+Diese Zahlen landen in Rechnungen; Details unter „Domain rules" in der Spec.
+
+- **`durationSec` ist die Arbeitszeit ohne Pausen**, also oft kleiner als
+  `endedAt - startedAt`. Wer Start oder Dauer eines Eintrags ändert, muss die
+  Pausen im Ende erhalten (`timePatch` in `src/pages/EntryEdit.tsx`).
+- **Beträge nie über Währungen hinweg addieren.** Summen kommen aus
+  `billableTotals` (`src/lib/reports/aggregate.ts`), ein Betrag je Währung.
+- **`"YYYY-MM-DD"` nur mit `dayStart()` in ein Datum wandeln**, zurück mit
+  `dayKey()`. `new Date("2026-06-01")` und `toISOString()` rechnen in UTC und
+  verschieben den Tag.
+- **Anzeigen mit Projekt- oder Tag-Namen laden auch Archivierte**
+  (`includeArchived: true`), sonst verlieren alte Einträge Name und Satz.
+
 ## App-spezifische Leitplanken
 
 - **`src/lib/at.ts` statt `!` bei Index-Zugriffen.** Behält eine echte
   Laufzeitprüfung, wo `noUncheckedIndexedAccess` den Beweis nicht sieht
   (Schleifen mit Längen-Check, nicht-leere Literale). In Tests ist `!` erlaubt —
   dort soll ein Index außerhalb des Bereichs den Test laut scheitern lassen.
-- **Das Theme liegt unter `localStorage["theme"]`**, nicht mehr im
-  Settings-Blob, und wird über `data-theme` auf `<html>` ausgedrückt — nicht
-  über eine `.dark`-Klasse. Grund: eine Klasse kann „folge dem OS" ohne
-  JavaScript nicht ausdrücken, also flackerte jede erzwungene Wahl bis React
-  gemountet war. `src/lib/hooks/useTheme.tsx` ist nur noch ein dünner Wrapper
-  über `src/lib/ui/useTheme.ts`.
+- **Das Theme liegt unter `localStorage["theme"]`** und wird über `data-theme`
+  auf `<html>` ausgedrückt, nicht über eine `.dark`-Klasse: Eine Klasse kann
+  „folge dem OS" ohne JavaScript nicht ausdrücken, die Wahl flackerte bis React
+  gemountet ist. `src/lib/hooks/useTheme.tsx` ist nur ein dünner Wrapper über
+  `src/lib/ui/useTheme.ts`.
 - **`public/theme-init.js` migriert einmalig** aus dem alten Settings-Blob.
   Nicht entfernen, solange Nutzer mit altem State existieren — abgesichert durch
   `src/lib/__tests__/themeInit.test.ts`.
 - **Eigene Dark-Overrides mit `@variant dark`** schreiben (siehe `src/index.css`),
   nie mit `.dark` oder einem `@theme` innerhalb `@media` — Tailwind 4 hoistet
   `@theme` aus der Media-Query heraus, die Tokens gelten dann unbedingt.
-- **Akzent ist `--accent-h: 255`** (Blau, seit web-base 0.6.0; vorher 230 —
-  exakt der Hue von `--color-info`). Er steht in `src/lib/ui/theme.css`;
+- **Akzent ist `--accent-h: 255`** (Blau) in `src/lib/ui/theme.css`;
   `theme_color` / `<meta name="theme-color">` ist das passende `accent-600`
   (`#005cc2`). Die eigene `--color-brand-*`-Skala und die getönten Neutralen in
   `src/index.css` hängen per `var(--accent-h)` am selben Hue — keinen Hue dort
@@ -67,12 +80,10 @@ bun run build       # SPA + PWA
 - **`[build] command = "bun run build"` in `wrangler.toml`** wird von Cloudflare
   Workers Builds konsumiert. Nicht entfernen, auch wenn es nicht im Template steht.
 - **Die CSP steht in `public/_headers`** und ist `script-src 'self'` — ohne
-  Inline-Hash. Kein Inline-`<script>` in `index.html` einführen, sonst muss der
-  Hash wieder gepflegt werden und bricht lautlos, sobald sich das Snippet
-  ändert. Der Worker setzt keine eigene CSP mehr: Assets (inkl. `index.html` als
-  SPA-Fallback) liefert Cloudflare aus, ohne den Worker aufzurufen — dort greift
-  nur `_headers`. Worker-Antworten (`/api`, `/healthz`) bekommen `nosniff` und
-  `no-store` aus dem owned `worker/base.ts`.
+  Inline-Hash. Kein Inline-`<script>` in `index.html` einführen, sonst muss ein
+  Hash gepflegt werden, der lautlos bricht, sobald sich das Snippet ändert. Eine
+  CSP im Worker wäre wirkungslos: Assets (inkl. `index.html` als SPA-Fallback)
+  liefert Cloudflare aus, ohne den Worker aufzurufen.
 - **Updates warten auf den Nutzer.** Der Service Worker ist
   `registerAppShell()` aus dem owned `src/sw/base.ts` (`registerType:
   "prompt"`); `<UpdatePrompt />` in `src/main.tsx` bietet „Neu laden" an. Kein

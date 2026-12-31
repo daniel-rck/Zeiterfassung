@@ -4,15 +4,14 @@ import { formatDecimalHours, formatRelativeDay } from "../lib/format";
 export function DayGroup({
   dayTimestamp,
   totalSec,
-  amount,
-  currency,
+  amountLabel,
   locale,
   children,
 }: {
   dayTimestamp: number;
   totalSec: number;
-  amount?: number;
-  currency?: string;
+  /** Formatted billable amount, empty when there is none. */
+  amountLabel?: string;
   locale: string;
   children: ReactNode;
 }) {
@@ -25,12 +24,9 @@ export function DayGroup({
         </h3>
         <div className="flex items-baseline gap-3 text-xs text-[color:var(--color-text-3)]">
           <span className="tnum font-mono">{hours} h</span>
-          {amount != null && amount > 0 && currency && (
+          {amountLabel && (
             <span className="tnum font-mono text-[color:var(--color-success-600)] dark:text-[color:var(--color-success-500)]">
-              {new Intl.NumberFormat(locale, {
-                style: "currency",
-                currency,
-              }).format(amount)}
+              {amountLabel}
             </span>
           )}
         </div>

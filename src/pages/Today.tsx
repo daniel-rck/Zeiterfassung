@@ -12,7 +12,12 @@ import { useToast } from "../components/ui/Toast";
 import { dayKey } from "../lib/db";
 import { patchSettings } from "../lib/db/settings";
 import { deleteEntry, getRunningEntry, restoreEntry, startTimer } from "../lib/db/timeEntries";
-import { formatDecimalHours, formatDuration, formatMoney, formatRelativeDay } from "../lib/format";
+import {
+  formatDecimalHours,
+  formatDuration,
+  formatMoneyTotals,
+  formatRelativeDay,
+} from "../lib/format";
 import { useEntries } from "../lib/hooks/useEntries";
 import { useFeature } from "../lib/hooks/useFeature";
 import { useProjects } from "../lib/hooks/useProjects";
@@ -20,6 +25,7 @@ import { useSettings } from "../lib/hooks/useSettings";
 import { useTags } from "../lib/hooks/useTags";
 import { useTodayStart } from "../lib/hooks/useTodayStart.ts";
 import { downloadSnapshot } from "../lib/io/exportJson";
+import { billableTotals } from "../lib/reports/aggregate";
 import { getRange } from "../lib/reports/range";
 import { useDocumentTitle } from "../lib/routing/useDocumentTitle.ts";
 
@@ -30,8 +36,8 @@ export function TodayPage() {
   useDocumentTitle("Heute");
   const { settings } = useSettings();
   const { entries, loading } = useEntries({ includeRunning: true });
-  const { projects } = useProjects();
-  const { tags } = useTags();
+  const { projects } = useProjects({ includeArchived: true });
+  const { tags } = useTags({ includeArchived: true });
   const billingOn = useFeature("billing");
   const hoursAccountOn = useFeature("hoursAccount");
   const confirm = useConfirm();
@@ -88,29 +94,15 @@ export function TodayPage() {
       .reduce((s, e) => s + e.durationSec, 0);
   }, [entries, monthRange]);
 
-  const billableAmount = useMemo(() => {
-    if (!billingOn || !monthRange) return 0;
-    return entries
-      .filter((e) => e.billable && e.startedAt >= monthRange.from && e.startedAt <= monthRange.to)
-      .reduce((sum, e) => {
-        const rate =
-          e.hourlyRateSnapshot ??
-          (e.projectId ? projectMap.get(e.projectId)?.hourlyRate : undefined);
-        if (rate == null) return sum;
-        return sum + (e.durationSec / 3600) * rate;
-      }, 0);
-  }, [entries, monthRange, projectMap, billingOn]);
+  const monthBillable = useMemo(() => {
+    if (!billingOn || !monthRange) return [];
+    const inMonth = entries.filter(
+      (e) => e.startedAt >= monthRange.from && e.startedAt <= monthRange.to,
+    );
+    return billableTotals(inMonth, projects, settings.currency);
+  }, [entries, monthRange, projects, settings.currency, billingOn]);
 
-  const todayAmount = billingOn
-    ? todays.reduce((sum, e) => {
-        if (!e.billable) return sum;
-        const rate =
-          e.hourlyRateSnapshot ??
-          (e.projectId ? projectMap.get(e.projectId)?.hourlyRate : undefined);
-        if (rate == null) return sum;
-        return sum + (e.durationSec / 3600) * rate;
-      }, 0)
-    : 0;
+  const todayBillable = billingOn ? billableTotals(todays, projects, settings.currency) : [];
 
   const [backupDismissed, setBackupDismissed] = useState(() => {
     if (typeof window === "undefined") return false;
@@ -259,7 +251,7 @@ export function TodayPage() {
         {billingOn ? (
           <MetricCard
             label="Abrechenbar"
-            value={formatMoney(billableAmount, settings.currency, settings.locale)}
+            value={formatMoneyTotals(monthBillable, settings.currency, settings.locale)}
             hint="Diesen Monat"
             accent="success"
           />
@@ -275,9 +267,9 @@ export function TodayPage() {
           <h2 className="text-xs font-semibold uppercase tracking-wide text-[color:var(--color-text-3)]">
             Heutige Einträge
           </h2>
-          {todays.length > 0 && billingOn && todayAmount > 0 && (
+          {todays.length > 0 && billingOn && todayBillable.length > 0 && (
             <span className="tnum text-xs font-medium text-[color:var(--color-success-600)] dark:text-[color:var(--color-success-500)]">
-              {formatMoney(todayAmount, settings.currency, settings.locale)}
+              {formatMoneyTotals(todayBillable, settings.currency, settings.locale)}
             </span>
           )}
         </div>

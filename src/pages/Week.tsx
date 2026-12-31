@@ -30,8 +30,8 @@ export function WeekPage() {
   useDocumentTitle("Woche");
   const { settings } = useSettings();
   const { entries } = useEntries({ includeRunning: true });
-  const { projects } = useProjects();
-  const { tags } = useTags();
+  const { projects } = useProjects({ includeArchived: true });
+  const { tags } = useTags({ includeArchived: true });
   const confirm = useConfirm();
   const toast = useToast();
 

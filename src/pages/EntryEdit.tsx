@@ -11,11 +11,13 @@ import { useConfirm } from "../components/ui/Confirm";
 import { Checkbox, Field, Input, Textarea } from "../components/ui/Input";
 import { Kbd } from "../components/ui/Kbd";
 import { useToast } from "../components/ui/Toast";
+import { endRunningBreakFor, listBreaksByEntry } from "../lib/db/breaks";
 import { createEntry, deleteEntry, getEntry, updateEntry } from "../lib/db/timeEntries";
 import { useProjects } from "../lib/hooks/useProjects";
 import { useSettings } from "../lib/hooks/useSettings";
 import { modKey } from "../lib/platform";
 import { useDocumentTitle } from "../lib/routing/useDocumentTitle.ts";
+import type { TimeEntry } from "../lib/types";
 
 interface FormState {
   description: string;
@@ -49,6 +51,32 @@ function combineDateTime(date: string, time: string): number {
   return new Date(year, month - 1, day, hour, minute).getTime();
 }
 
+/**
+ * The time fields to write. `durationSec` is worked time without breaks, so the
+ * end is start + duration + breaks. Nothing is written when nothing changed,
+ * and a running entry stays running until it gets a duration.
+ */
+function timePatch(
+  original: TimeEntry | null,
+  startedAt: number,
+  durationSec: number,
+  runningBreakSec: number,
+): Partial<TimeEntry> {
+  if (original && durationSec === original.durationSec) {
+    if (startedAt === original.startedAt) return {};
+    if (original.endedAt == null) return { startedAt };
+  }
+  // A finished entry carries its breaks in the gap between span and duration.
+  const breakSec =
+    original?.endedAt == null
+      ? runningBreakSec
+      : Math.max(
+          0,
+          Math.round((original.endedAt - original.startedAt) / 1000) - original.durationSec,
+        );
+  return { startedAt, endedAt: startedAt + (durationSec + breakSec) * 1000, durationSec };
+}
+
 export function EntryEditPage() {
   const { id } = useParams<{ id: string }>();
   const isNew = !id || id === "new";
@@ -63,6 +91,8 @@ export function EntryEditPage() {
   const [loading, setLoading] = useState(!isNew);
   const [submitting, setSubmitting] = useState(false);
   const [durationValid, setDurationValid] = useState(true);
+  // The stored entry, to tell which time fields the user really changed.
+  const [original, setOriginal] = useState<TimeEntry | null>(null);
   const [form, setForm] = useState<FormState>(() => {
     const now = new Date();
     return {
@@ -86,6 +116,7 @@ export function EntryEditPage() {
         navigate("/entries");
         return;
       }
+      setOriginal(entry);
       setForm({
         description: entry.description,
         projectId: entry.projectId,
@@ -113,18 +144,23 @@ export function EntryEditPage() {
       toast.error("Dauer ist ungültig. Beispiele: 1h 30m, 1.5, 90m, 01:30");
       return;
     }
-    if (form.durationSec <= 0) {
+    const stillRunning = original != null && original.endedAt == null && form.durationSec === 0;
+    if (form.durationSec <= 0 && !stillRunning) {
       toast.error("Dauer muss größer als 0 sein.");
       return;
     }
-    const startedAt = combineDateTime(form.date, form.startTime);
+    // The inputs show minutes; an untouched start keeps its seconds.
+    const sameStart =
+      original != null &&
+      form.date === toDateInput(original.startedAt) &&
+      form.startTime === toTimeInput(original.startedAt);
+    const startedAt = sameStart ? original.startedAt : combineDateTime(form.date, form.startTime);
     if (!Number.isFinite(startedAt)) {
       toast.error("Bitte Datum und Startzeit ausfüllen.");
       return;
     }
     setSubmitting(true);
     try {
-      const endedAt = startedAt + form.durationSec * 1000;
       const project = form.projectId ? projectMap.get(form.projectId) : undefined;
 
       if (isNew || !id) {
@@ -132,7 +168,7 @@ export function EntryEditPage() {
           description: form.description,
           projectId: form.projectId,
           startedAt,
-          endedAt,
+          endedAt: startedAt + form.durationSec * 1000,
           billable: form.billable,
           tagIds: form.tagIds,
           notes: form.notes || undefined,
@@ -141,12 +177,17 @@ export function EntryEditPage() {
         });
         toast.success("Eintrag angelegt");
       } else {
+        // A duration ends a running entry, so its open break ends as well.
+        let runningBreakSec = 0;
+        if (original?.endedAt == null && !stillRunning) {
+          await endRunningBreakFor(id);
+          const breaks = await listBreaksByEntry(id);
+          runningBreakSec = breaks.reduce((sum, b) => sum + b.durationSec, 0);
+        }
         await updateEntry(id, {
           description: form.description,
           projectId: form.projectId,
-          startedAt,
-          endedAt,
-          durationSec: form.durationSec,
+          ...timePatch(original, startedAt, form.durationSec, runningBreakSec),
           billable: form.billable,
           tagIds: form.tagIds,
           notes: form.notes || undefined,
@@ -159,7 +200,7 @@ export function EntryEditPage() {
     } finally {
       setSubmitting(false);
     }
-  }, [form, id, isNew, goBack, projectMap, toast, durationValid]);
+  }, [form, original, id, isNew, goBack, projectMap, toast, durationValid]);
 
   const handleDelete = async () => {
     if (isNew || !id) return;
