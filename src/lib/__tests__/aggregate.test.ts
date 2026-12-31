@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  groupByDay,
-  groupByProject,
-  totalBillableAmount,
-  totalDurationSec,
-} from "../reports/aggregate";
+import { formatMoneyTotals } from "../format";
+import { billableTotals, groupByDay, groupByProject, totalDurationSec } from "../reports/aggregate";
 import type { Project, TimeEntry } from "../types";
 
 const project: Project = {
@@ -92,9 +88,8 @@ describe("aggregate", () => {
   });
 
   it("computes billable amount from snapshot rate", () => {
-    const { amount, currency } = totalBillableAmount(entries, [project], { roundToMinutes: 0 });
-    expect(amount).toBe(100); // 1 hour billable * 100 EUR
-    expect(currency).toBe("EUR");
+    // 1 hour billable * 100 EUR
+    expect(billableTotals(entries, [project], "CHF")).toEqual([{ currency: "EUR", amount: 100 }]);
   });
 
   it("rounds per-entry amounts to cents (matches invoice composition)", () => {
@@ -115,7 +110,17 @@ describe("aggregate", () => {
       createdAt: 0,
       updatedAt: 0,
     }));
-    const { amount } = totalBillableAmount(twentyMin, [project], { roundToMinutes: 0 });
-    expect(amount).toBe(99.99);
+    expect(billableTotals(twentyMin, [project], "EUR")[0]?.amount).toBe(99.99);
+  });
+
+  it("keeps different currencies apart instead of adding them up", () => {
+    const usd = { ...entries[0]!, id: "usd", currencySnapshot: "USD", hourlyRateSnapshot: 80 };
+    const totals = billableTotals([entries[0]!, usd], [project], "EUR");
+    expect(totals).toEqual([
+      { currency: "EUR", amount: 100 },
+      { currency: "USD", amount: 80 },
+    ]);
+    expect(formatMoneyTotals(totals, "EUR", "en-US")).toBe("€100.00 + $80.00");
+    expect(formatMoneyTotals([], "EUR", "en-US")).toBe("€0.00");
   });
 });

@@ -40,27 +40,36 @@ export function totalDurationSec(
   );
 }
 
-export function totalBillableAmount(
+export interface CurrencyTotal {
+  currency: string;
+  amount: number;
+}
+
+/**
+ * Billable amounts, one total per currency: projects may bill in different
+ * currencies, and adding them up under one of them invents money. Entries
+ * without a currency of their own count towards `fallbackCurrency`.
+ */
+export function billableTotals(
   entries: TimeEntry[],
   projects: Project[],
+  fallbackCurrency: string,
   options: AggregateOptions = DEFAULT_OPTIONS,
-): { amount: number; currency: string | undefined } {
+): CurrencyTotal[] {
   const projectMap = new Map(projects.map((p) => [p.id, p]));
-  let amount = 0;
-  let currency: string | undefined;
+  const totals = new Map<string, number>();
   for (const e of entries) {
     if (!e.billable) continue;
-    const rate =
-      e.hourlyRateSnapshot ?? (e.projectId ? projectMap.get(e.projectId)?.hourlyRate : undefined);
+    const project = e.projectId ? projectMap.get(e.projectId) : undefined;
+    const rate = e.hourlyRateSnapshot ?? project?.hourlyRate;
     if (rate == null) continue;
+    const currency = e.currencySnapshot ?? project?.currency ?? fallbackCurrency;
     const sec = roundDurationSec(e.durationSec, options.roundToMinutes);
-    amount += roundCents((sec / 3600) * rate);
-    currency =
-      currency ??
-      e.currencySnapshot ??
-      (e.projectId ? projectMap.get(e.projectId)?.currency : undefined);
+    totals.set(currency, (totals.get(currency) ?? 0) + roundCents((sec / 3600) * rate));
   }
-  return { amount: roundCents(amount), currency };
+  return Array.from(totals, ([currency, amount]) => ({ currency, amount: roundCents(amount) }))
+    .filter((t) => t.amount > 0)
+    .sort((a, b) => b.amount - a.amount);
 }
 
 export function groupByDay(

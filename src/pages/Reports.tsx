@@ -8,7 +8,7 @@ import { Button } from "../components/ui/Button";
 import { Card, CardHeader } from "../components/ui/Card";
 import { MetricCard } from "../components/ui/MetricCard";
 import { at } from "../lib/at.ts";
-import { formatDecimalHours, formatDuration, formatMoney } from "../lib/format";
+import { formatDecimalHours, formatDuration, formatMoney, formatMoneyTotals } from "../lib/format";
 import { useEntries } from "../lib/hooks/useEntries";
 import { useFeatures } from "../lib/hooks/useFeature";
 import { useFilterState } from "../lib/hooks/useFilterState";
@@ -17,13 +17,13 @@ import { useSettings } from "../lib/hooks/useSettings";
 import { useTags } from "../lib/hooks/useTags";
 import { downloadCsv, entriesToCsv } from "../lib/io/exportCsv";
 import {
+  billableTotals,
   groupByDay,
   groupByProject,
   groupByTag,
-  totalBillableAmount,
   totalDurationSec,
 } from "../lib/reports/aggregate";
-import { getRange } from "../lib/reports/range";
+import { dayStart, getRange } from "../lib/reports/range";
 import { useDocumentTitle } from "../lib/routing/useDocumentTitle.ts";
 
 const INITIAL_FILTER: ReportFilterState = {
@@ -55,13 +55,10 @@ export function ReportsPage() {
   const range = useMemo(() => {
     if (filter.preset === "custom") {
       if (!filter.customFrom || !filter.customTo) return null;
-      const from = new Date(filter.customFrom);
-      from.setHours(0, 0, 0, 0);
-      const to = new Date(filter.customTo);
+      const [first, last] = [filter.customFrom, filter.customTo].sort() as [string, string];
+      const from = dayStart(first);
+      const to = dayStart(last);
       to.setHours(23, 59, 59, 999);
-      if (from.getTime() > to.getTime()) {
-        return { from: to.getTime(), to: from.getTime() };
-      }
       return { from: from.getTime(), to: to.getTime() };
     }
     return getRange(filter.preset, settings.weekStart);
@@ -71,7 +68,7 @@ export function ReportsPage() {
     filter.preset === "custom" &&
     filter.customFrom &&
     filter.customTo &&
-    new Date(filter.customFrom).getTime() > new Date(filter.customTo).getTime()
+    filter.customFrom > filter.customTo
       ? "Von ist nach Bis — Reihenfolge wurde getauscht."
       : null;
 
@@ -99,12 +96,12 @@ export function ReportsPage() {
     () => totalDurationSec(entries, { roundToMinutes: settings.roundTo }),
     [entries, settings.roundTo],
   );
-  const billableInfo = useMemo(
+  const billable = useMemo(
     () =>
-      totalBillableAmount(entries, projects, {
+      billableTotals(entries, projects, settings.currency, {
         roundToMinutes: settings.roundTo,
       }),
-    [entries, projects, settings.roundTo],
+    [entries, projects, settings.currency, settings.roundTo],
   );
   const dayBuckets = useMemo(
     () => groupByDay(entries, projects, { roundToMinutes: settings.roundTo }),
@@ -183,11 +180,7 @@ export function ReportsPage() {
         {features.billing && (
           <MetricCard
             label="Abrechenbar"
-            value={
-              billableInfo.currency
-                ? formatMoney(billableInfo.amount, billableInfo.currency, settings.locale)
-                : formatMoney(billableInfo.amount, settings.currency, settings.locale)
-            }
+            value={formatMoneyTotals(billable, settings.currency, settings.locale)}
             accent="success"
           />
         )}

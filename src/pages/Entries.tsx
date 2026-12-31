@@ -10,11 +10,13 @@ import { Skeleton } from "../components/ui/Skeleton";
 import { useToast } from "../components/ui/Toast";
 import { dayKey } from "../lib/db";
 import { deleteEntry, restoreEntry } from "../lib/db/timeEntries";
+import { formatMoneyTotals } from "../lib/format";
 import { useEntries } from "../lib/hooks/useEntries";
 import { useFeature } from "../lib/hooks/useFeature";
 import { useProjects } from "../lib/hooks/useProjects";
 import { useSettings } from "../lib/hooks/useSettings";
 import { useTags } from "../lib/hooks/useTags";
+import { billableTotals } from "../lib/reports/aggregate";
 import { useDocumentTitle } from "../lib/routing/useDocumentTitle.ts";
 
 export function EntriesPage() {
@@ -48,30 +50,27 @@ export function EntriesPage() {
   }, [entries, query, projectMap, tagMap]);
 
   const groups = useMemo(() => {
-    const map = new Map<
-      string,
-      { day: number; entries: typeof filtered; sec: number; amount: number }
-    >();
+    const map = new Map<string, { day: number; entries: typeof filtered; sec: number }>();
     for (const e of filtered) {
       const key = dayKey(e.startedAt);
       const day = new Date(e.startedAt);
       day.setHours(0, 0, 0, 0);
-      const rate =
-        e.hourlyRateSnapshot ?? (e.projectId ? projectMap.get(e.projectId)?.hourlyRate : undefined);
-      const amount = billingOn && e.billable && rate ? (e.durationSec / 3600) * rate : 0;
       const bucket = map.get(key) ?? {
         day: day.getTime(),
         entries: [],
         sec: 0,
-        amount: 0,
       };
       bucket.entries.push(e);
       bucket.sec += e.durationSec;
-      bucket.amount += amount;
       map.set(key, bucket);
     }
     return Array.from(map.values()).sort((a, b) => b.day - a.day);
-  }, [filtered, projectMap, billingOn]);
+  }, [filtered]);
+
+  const amountLabel = (dayEntries: typeof filtered) => {
+    const totals = billableTotals(dayEntries, projects, settings.currency);
+    return totals.length > 0 ? formatMoneyTotals(totals, settings.currency, settings.locale) : "";
+  };
 
   const handleDelete = async (id: string) => {
     const snapshot = entries.find((e) => e.id === id);
@@ -153,8 +152,7 @@ export function EntriesPage() {
               key={group.day}
               dayTimestamp={group.day}
               totalSec={group.sec}
-              amount={group.amount}
-              currency={settings.currency}
+              amountLabel={billingOn ? amountLabel(group.entries) : ""}
               locale={settings.locale}
             >
               {group.entries.map((entry) => (
