@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { getRange } from "../reports/range";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { dayStart, getRange } from "../reports/range";
 
 const ref = new Date("2026-05-13T15:00:00").getTime(); // Wednesday
 
@@ -40,4 +40,17 @@ describe("getRange", () => {
   it("returns null for custom", () => {
     expect(getRange("custom", 1, ref)).toBeNull();
   });
+});
+
+describe("dayStart", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each(["America/New_York", "Europe/Berlin", "Asia/Tokyo"])(
+    "is midnight of the picked day in %s",
+    (zone) => {
+      vi.stubEnv("TZ", zone);
+      const d = dayStart("2026-06-01");
+      expect([d.getMonth(), d.getDate(), d.getHours()]).toEqual([5, 1, 0]);
+    },
+  );
 });

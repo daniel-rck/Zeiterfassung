@@ -1,5 +1,6 @@
 import { formatDecimalHours } from "../lib/format";
 import type { DayBucket } from "../lib/reports/aggregate";
+import { dayStart } from "../lib/reports/range";
 import { BarChart, type BarDatum } from "./charts/BarChart";
 
 export function ReportChart({ buckets, locale }: { buckets: DayBucket[]; locale: string }) {
@@ -10,7 +11,7 @@ export function ReportChart({ buckets, locale }: { buckets: DayBucket[]; locale:
   }
 
   const data: BarDatum[] = buckets.map((b) => {
-    const date = new Date(b.day);
+    const date = dayStart(b.day);
     return {
       key: b.day,
       label: new Intl.DateTimeFormat(locale, {

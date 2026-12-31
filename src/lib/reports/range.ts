@@ -14,6 +14,14 @@ export interface DateRange {
   to: number;
 }
 
+/**
+ * Local midnight of a "YYYY-MM-DD" day. `new Date(day)` reads it as UTC, which
+ * is the day before in every time zone west of Greenwich.
+ */
+export function dayStart(day: string): Date {
+  return new Date(`${day}T00:00:00`);
+}
+
 function startOfDay(d: Date): Date {
   const out = new Date(d);
   out.setHours(0, 0, 0, 0);

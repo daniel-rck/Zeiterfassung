@@ -4,7 +4,7 @@ import { Button } from "../components/ui/Button";
 import { useConfirm } from "../components/ui/Confirm";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useToast } from "../components/ui/Toast";
-import { useLiveQuery } from "../lib/db";
+import { dayKey, useLiveQuery } from "../lib/db";
 import { deleteInvoice, listInvoices } from "../lib/db/invoices";
 import { formatDate, formatMoney } from "../lib/format";
 import { useSettings } from "../lib/hooks/useSettings";
@@ -42,7 +42,7 @@ export function InvoicesPage() {
     try {
       const filename = record.number
         ? `Rechnung-${record.number}.pdf`
-        : `Rechnung-${new Date(record.date).toISOString().slice(0, 10)}.pdf`;
+        : `Rechnung-${dayKey(record.date)}.pdf`;
       await downloadInvoicePdf(storedToComposed(record), settings.locale, filename);
     } catch (err) {
       toast.error((err as Error).message);

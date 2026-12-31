@@ -13,7 +13,7 @@ import { useSettings } from "../lib/hooks/useSettings";
 import { type ComposedInvoice, composeInvoice } from "../lib/invoice/compose";
 import { nextInvoiceNumber } from "../lib/invoice/number";
 import { downloadInvoicePdf } from "../lib/invoice/pdf";
-import { getRange } from "../lib/reports/range";
+import { dayStart, getRange } from "../lib/reports/range";
 import { useDocumentTitle } from "../lib/routing/useDocumentTitle.ts";
 
 export function InvoicePage() {
@@ -42,9 +42,8 @@ export function InvoicePage() {
 
   const range = useMemo(() => {
     if (!from || !to) return null;
-    const f = new Date(from);
-    f.setHours(0, 0, 0, 0);
-    const t = new Date(to);
+    const f = dayStart(from);
+    const t = dayStart(to);
     t.setHours(23, 59, 59, 999);
     return { from: f.getTime(), to: t.getTime() };
   }, [from, to]);
