@@ -69,8 +69,9 @@ export async function generateInvoicePdf(invoice: ComposedInvoice, locale: strin
   y += 4;
 
   // A4 is 297 mm tall; keep a bottom margin so nothing is clipped.
+  const pageBottom = 280;
   const ensureSpace = (height: number) => {
-    if (y + height > 280) {
+    if (y + height > pageBottom) {
       doc.addPage();
       y = margin;
     }
@@ -79,16 +80,22 @@ export async function generateInvoicePdf(invoice: ComposedInvoice, locale: strin
   doc.setFont("helvetica", "normal");
   for (const item of invoice.lineItems) {
     const desc = item.date ? `${item.date} – ${item.description}` : item.description;
-    const descLines = doc.splitTextToSize(desc, 95);
-    // A day line can carry many descriptions; keep it whole and on the page.
-    ensureSpace(Math.max(20, descLines.length * 5));
-    doc.text(descLines, margin, y);
+    const descLines = doc.splitTextToSize(desc, 95) as string[];
+    // A day line can carry many descriptions. Keep it whole where it fits on a
+    // page; a taller one starts here and runs on over the next pages.
+    const height = descLines.length * 5;
+    ensureSpace(height > pageBottom - margin ? 20 : Math.max(20, height));
     doc.text(formatDecimalHours(item.hours * 3600, locale), margin + 110, y, { align: "right" });
     doc.text(formatMoney(item.rate, invoice.currency, locale), margin + 140, y, { align: "right" });
     doc.text(formatMoney(item.amount, invoice.currency, locale), margin + 175, y, {
       align: "right",
     });
-    y += Math.max(5, descLines.length * 5);
+    for (const descLine of descLines) {
+      ensureSpace(5);
+      doc.text(descLine, margin, y);
+      y += 5;
+    }
+    if (descLines.length === 0) y += 5;
   }
 
   // Totals block: rule + subtotal + tax + total.
