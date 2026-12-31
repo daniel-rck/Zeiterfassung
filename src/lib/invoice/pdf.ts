@@ -78,12 +78,10 @@ export async function generateInvoicePdf(invoice: ComposedInvoice, locale: strin
 
   doc.setFont("helvetica", "normal");
   for (const item of invoice.lineItems) {
-    if (y > 260) {
-      doc.addPage();
-      y = margin;
-    }
     const desc = item.date ? `${item.date} – ${item.description}` : item.description;
     const descLines = doc.splitTextToSize(desc, 95);
+    // A day line can carry many descriptions; keep it whole and on the page.
+    ensureSpace(Math.max(20, descLines.length * 5));
     doc.text(descLines, margin, y);
     doc.text(formatDecimalHours(item.hours * 3600, locale), margin + 110, y, { align: "right" });
     doc.text(formatMoney(item.rate, invoice.currency, locale), margin + 140, y, { align: "right" });
