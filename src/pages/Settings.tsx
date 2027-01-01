@@ -31,6 +31,7 @@ import { type TabItem, Tabs } from "../components/ui/Tabs";
 import { useToast } from "../components/ui/Toast";
 import { Toggle } from "../components/ui/Toggle";
 import { getDB, notifyMutation } from "../lib/db";
+import { changeDefaultCurrency } from "../lib/db/currency";
 import { patchSettings, presetFromLevel } from "../lib/db/settings";
 import { formatRelativeDay } from "../lib/format";
 import { useDetailLevel } from "../lib/hooks/useDetailLevel";
@@ -442,7 +443,11 @@ export function SettingsPage() {
                       <Field label="Standard-Währung">
                         <Select
                           value={settings.currency}
-                          onChange={(e) => updateField("currency", e.target.value)}
+                          onChange={(e) => {
+                            changeDefaultCurrency(e.target.value).catch((err: unknown) =>
+                              toast.error((err as Error).message),
+                            );
+                          }}
                         >
                           <option value="EUR">EUR (€)</option>
                           <option value="CHF">CHF</option>

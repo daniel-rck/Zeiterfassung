@@ -40,6 +40,18 @@ export function totalDurationSec(
   );
 }
 
+/**
+ * The currency an entry is billed in: the one recorded with it, else its
+ * project's, else the default.
+ */
+export function entryCurrency(
+  entry: TimeEntry,
+  project: Project | undefined,
+  fallbackCurrency: string,
+): string {
+  return entry.currencySnapshot ?? project?.currency ?? fallbackCurrency;
+}
+
 export interface CurrencyTotal {
   currency: string;
   amount: number;
@@ -63,7 +75,7 @@ export function billableTotals(
     const project = e.projectId ? projectMap.get(e.projectId) : undefined;
     const rate = e.hourlyRateSnapshot ?? project?.hourlyRate;
     if (rate == null) continue;
-    const currency = e.currencySnapshot ?? project?.currency ?? fallbackCurrency;
+    const currency = entryCurrency(e, project, fallbackCurrency);
     const sec = roundDurationSec(e.durationSec, options.roundToMinutes);
     totals.set(currency, (totals.get(currency) ?? 0) + roundCents((sec / 3600) * rate));
   }
