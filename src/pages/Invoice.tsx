@@ -10,7 +10,7 @@ import { formatDate, formatDecimalHours, formatMoney, formatPercent } from "../l
 import { useEntries } from "../lib/hooks/useEntries";
 import { useProjects } from "../lib/hooks/useProjects";
 import { useSettings } from "../lib/hooks/useSettings";
-import { type ComposedInvoice, composeInvoice } from "../lib/invoice/compose";
+import { type ComposedInvoice, composeInvoice, invoiceCurrencies } from "../lib/invoice/compose";
 import { nextInvoiceNumber } from "../lib/invoice/number";
 import { downloadInvoicePdf } from "../lib/invoice/pdf";
 import { dayStart, getRange } from "../lib/reports/range";
@@ -39,6 +39,7 @@ export function InvoicePage() {
       : "",
   );
   const [groupBy, setGroupBy] = useState<"entry" | "day">("day");
+  const [pickedCurrency, setCurrency] = useState("");
 
   const range = useMemo(() => {
     if (!from || !to) return null;
@@ -57,6 +58,18 @@ export function InvoicePage() {
 
   const selectedProject = projects.find((p) => p.id === projectId);
 
+  // Entries keep the currency they were recorded in, so a project can hold more
+  // than one. An invoice has exactly one: the user picks when there is a choice.
+  const currencies = useMemo(
+    () => invoiceCurrencies(entries, selectedProject, settings.currency),
+    [entries, selectedProject, settings.currency],
+  );
+  const defaultCurrency = selectedProject?.currency ?? settings.currency;
+  const currency =
+    [pickedCurrency, defaultCurrency].find((c) => currencies.includes(c)) ??
+    currencies[0] ??
+    defaultCurrency;
+
   const invoice: ComposedInvoice | null = useMemo(() => {
     if (!range || !selectedProject || !recipientName.trim()) return null;
     return composeInvoice(entries, {
@@ -70,7 +83,8 @@ export function InvoicePage() {
       project: selectedProject,
       range,
       issuer: settings.invoiceProfile ?? {},
-      currency: selectedProject.currency ?? settings.currency,
+      currency,
+      fallbackCurrency: settings.currency,
       fallbackRate: settings.defaultHourlyRate,
     });
   }, [
@@ -81,6 +95,7 @@ export function InvoicePage() {
     recipientAddress,
     invoiceNumber,
     groupBy,
+    currency,
     settings.invoiceProfile,
     settings.currency,
     settings.defaultHourlyRate,
@@ -178,6 +193,20 @@ export function InvoicePage() {
               <option value="entry">Pro Eintrag</option>
             </Select>
           </Field>
+          {currencies.length > 1 && (
+            <Field
+              label="Währung"
+              hint="Im Zeitraum gibt es Einträge in mehreren Währungen. Jede braucht eine eigene Rechnung."
+            >
+              <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                {currencies.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
         </div>
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           <Button

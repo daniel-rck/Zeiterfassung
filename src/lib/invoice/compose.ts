@@ -1,6 +1,7 @@
 import { dayKey } from "../db";
 import { roundDurationSec } from "../duration";
 import { roundCents } from "../money";
+import { entryCurrency } from "../reports/aggregate";
 import type { InvoiceProfile, Project, TimeEntry } from "../types";
 
 // Rounding policy: every line amount is rounded to cents up front, then
@@ -43,12 +44,31 @@ export interface ComposeOptions {
   project?: Project;
   range: { from: number; to: number };
   issuer: InvoiceProfile;
+  /** The invoice's one currency; entries billed in another one are left out. */
   currency: string;
+  /** Currency of entries and projects without one of their own; default `currency`. */
+  fallbackCurrency?: string;
   fallbackRate?: number;
 }
 
-export function composeInvoice(entries: TimeEntry[], options: ComposeOptions): ComposedInvoice {
+/** Currencies the billable entries are priced in — one invoice covers one of them. */
+export function invoiceCurrencies(
+  entries: TimeEntry[],
+  project: Project | undefined,
+  fallbackCurrency: string,
+): string[] {
   const billable = entries.filter((e) => e.billable && e.durationSec > 0);
+  return [...new Set(billable.map((e) => entryCurrency(e, project, fallbackCurrency)))].toSorted();
+}
+
+export function composeInvoice(entries: TimeEntry[], options: ComposeOptions): ComposedInvoice {
+  const fallbackCurrency = options.fallbackCurrency ?? options.currency;
+  const billable = entries.filter(
+    (e) =>
+      e.billable &&
+      e.durationSec > 0 &&
+      entryCurrency(e, options.project, fallbackCurrency) === options.currency,
+  );
   const lineItems: InvoiceLineItem[] = [];
   if (options.groupBy === "day") {
     const byDay = new Map<

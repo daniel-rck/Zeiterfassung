@@ -106,5 +106,12 @@ app-specific handlers):
   stopped timer. Changing `projectId` re-snapshots rate and currency.
 - **Amounts are totalled per currency.** `billableTotals` never adds different
   currencies; reports and lists show one amount per currency.
+- **A recorded rate keeps its currency.** Changing the default currency first
+  writes the old one onto every project and entry that has a rate but no
+  currency (`changeDefaultCurrency` in `src/lib/db/currency.ts`); never patch
+  `settings.currency` directly. Entries without any rate are not pinned: they
+  are invoiced at the current default rate and currency.
+- **An invoice has one currency.** It contains only the entries priced in it;
+  when the range holds several, the invoice page asks which one to bill.
 - **CSV export** uses the German Excel dialect: `;` separator, decimal comma,
   UTF-8 BOM, formula-injection prefix.

@@ -1,5 +1,6 @@
 import { ArrowRight, Check, Lock, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { changeDefaultCurrency } from "../../lib/db/currency";
 import { patchSettings, presetFromLevel } from "../../lib/db/settings";
 import { useTheme } from "../../lib/hooks/useTheme";
 import type { DetailLevel, InvoiceProfile, Settings } from "../../lib/types";
@@ -108,7 +109,7 @@ export function OnboardingSheet({
 
   const totalSteps = useMemo(() => (isUpgrade ? 2 : 4), [isUpgrade]);
 
-  const finish = () => {
+  const finish = async () => {
     const patch: Partial<Settings> = {
       detailLevel: level,
       onboardingCompleted: true,
@@ -121,7 +122,12 @@ export function OnboardingSheet({
     setTheme(config.theme);
     if (DETAIL_LEVEL_ORDER[level] >= DETAIL_LEVEL_ORDER.pro) {
       patch.defaultBillable = config.defaultBillable;
-      patch.currency = config.currency;
+      try {
+        await changeDefaultCurrency(config.currency);
+      } catch (err) {
+        toast.error((err as Error).message);
+        return;
+      }
       patch.roundTo = config.roundTo;
       const rate = config.defaultHourlyRate
         ? Number(config.defaultHourlyRate.replace(",", "."))
@@ -281,7 +287,7 @@ export function OnboardingSheet({
                 variant="primary"
                 onClick={() => {
                   if (!hasNewFields) {
-                    finish();
+                    void finish();
                   } else if (DETAIL_LEVEL_ORDER[level] === 0) {
                     setStep(2);
                   } else {
@@ -455,7 +461,7 @@ export function OnboardingSheet({
             </Button>
             <Button
               variant="primary"
-              onClick={() => (isUpgrade ? finish() : setStep(3))}
+              onClick={() => (isUpgrade ? void finish() : setStep(3))}
               icon={<ArrowRight size={16} />}
             >
               {isUpgrade ? "Übernehmen" : "Weiter"}
@@ -474,7 +480,7 @@ export function OnboardingSheet({
             </p>
           </div>
           <div className="flex justify-end">
-            <Button variant="primary" onClick={finish}>
+            <Button variant="primary" onClick={() => void finish()}>
               Loslegen
             </Button>
           </div>

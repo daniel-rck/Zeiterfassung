@@ -8,7 +8,7 @@ import { Button } from "../components/ui/Button";
 import { Card, CardHeader } from "../components/ui/Card";
 import { MetricCard } from "../components/ui/MetricCard";
 import { at } from "../lib/at.ts";
-import { formatDecimalHours, formatDuration, formatMoney, formatMoneyTotals } from "../lib/format";
+import { formatDecimalHours, formatDuration, formatMoneyTotals } from "../lib/format";
 import { useEntries } from "../lib/hooks/useEntries";
 import { useFeatures } from "../lib/hooks/useFeature";
 import { useFilterState } from "../lib/hooks/useFilterState";
@@ -113,6 +113,22 @@ export function ReportsPage() {
         roundToMinutes: settings.roundTo,
       }),
     [entries, projects, settings.roundTo],
+  );
+  // Per project as well, one amount per currency.
+  const projectTotals = useMemo(
+    () =>
+      projectBuckets
+        .map((b) => ({
+          ...b,
+          totals: billableTotals(
+            entries.filter((e) => (e.projectId ?? null) === b.projectId),
+            projects,
+            settings.currency,
+            { roundToMinutes: settings.roundTo },
+          ),
+        }))
+        .filter((b) => b.totals.length > 0),
+    [projectBuckets, entries, projects, settings.currency, settings.roundTo],
   );
   const tagBuckets = useMemo(
     () => groupByTag(entries, projects, { roundToMinutes: settings.roundTo }),
@@ -247,25 +263,23 @@ export function ReportsPage() {
         </Gated>
       </div>
 
-      {features.billing && projectBuckets.some((b) => b.amount > 0) && (
+      {features.billing && projectTotals.length > 0 && (
         <Card padding="md">
           <CardHeader title="Abrechenbar pro Projekt" />
           <ul className="divide-y divide-[color:var(--color-border-subtle)]">
-            {projectBuckets
-              .filter((b) => b.amount > 0)
-              .map((b) => (
-                <li
-                  key={b.projectId ?? "none"}
-                  className="flex items-center justify-between py-2 text-sm"
-                >
-                  <span className="min-w-0 truncate text-[color:var(--color-text-1)]">
-                    {b.projectName}
-                  </span>
-                  <span className="tnum font-medium text-[color:var(--color-success-600)] dark:text-[color:var(--color-success-500)]">
-                    {formatMoney(b.amount, b.currency ?? settings.currency, settings.locale)}
-                  </span>
-                </li>
-              ))}
+            {projectTotals.map((b) => (
+              <li
+                key={b.projectId ?? "none"}
+                className="flex items-center justify-between py-2 text-sm"
+              >
+                <span className="min-w-0 truncate text-[color:var(--color-text-1)]">
+                  {b.projectName}
+                </span>
+                <span className="tnum font-medium text-[color:var(--color-success-600)] dark:text-[color:var(--color-success-500)]">
+                  {formatMoneyTotals(b.totals, settings.currency, settings.locale)}
+                </span>
+              </li>
+            ))}
           </ul>
         </Card>
       )}

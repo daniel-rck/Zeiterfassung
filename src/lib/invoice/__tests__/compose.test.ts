@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TimeEntry } from "../../types";
-import { composeInvoice } from "../compose";
+import { composeInvoice, invoiceCurrencies } from "../compose";
 
 function entry(over: Partial<TimeEntry>): TimeEntry {
   return {
@@ -89,5 +89,37 @@ describe("composeInvoice", () => {
     );
     expect(invoice.lineItems).toHaveLength(2);
     expect(invoice.subtotal).toBe(160);
+  });
+});
+
+describe("one currency per invoice", () => {
+  const eur = entry({ id: "eur", hourlyRateSnapshot: 90, currencySnapshot: "EUR" });
+  const chf = entry({ id: "chf", hourlyRateSnapshot: 100, currencySnapshot: "CHF" });
+  const none = entry({ id: "none", hourlyRateSnapshot: 50 });
+  const base = {
+    groupBy: "day" as const,
+    roundToMinutes: 0 as const,
+    recipient: { name: "Test" },
+    range: { from: 0, to: Date.now() },
+    issuer: {},
+  };
+
+  it("never bills an entry in a currency it was not recorded in", () => {
+    const invoice = composeInvoice([eur, chf], { ...base, currency: "CHF" });
+    expect(invoice.subtotal).toBe(100);
+    expect(composeInvoice([eur, chf], { ...base, currency: "EUR" }).subtotal).toBe(90);
+  });
+
+  it("counts an entry without a currency towards the default only", () => {
+    const options = { ...base, fallbackCurrency: "EUR" };
+    expect(composeInvoice([none, chf], { ...options, currency: "CHF" }).subtotal).toBe(100);
+    expect(composeInvoice([none, chf], { ...options, currency: "EUR" }).subtotal).toBe(50);
+  });
+
+  it("lists the currencies to choose from", () => {
+    expect(invoiceCurrencies([eur, chf, none], undefined, "EUR")).toEqual(["CHF", "EUR"]);
+    expect(invoiceCurrencies([{ ...chf, billable: false }, eur], undefined, "EUR")).toEqual([
+      "EUR",
+    ]);
   });
 });
